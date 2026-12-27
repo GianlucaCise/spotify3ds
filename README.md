@@ -1,5 +1,5 @@
 # Spotify3DS
-
+> Fork of [avncharlie/spotify3ds](https://github.com/avncharlie/spotify3ds) that adds a lyrics screen with playback controls and an adjustable lyrics sync offset.
 Spotify3DS lets you use your 3DS as a Spotify remote, with playback controls, library browsing, and synchronised lyrics.
 
 <a href="https://github.com/avncharlie/spotify3ds/releases/"><img src="https://img.shields.io/github/downloads/avncharlie/Spotify3DS/total?label=Downloads&color=007EC6" alt="Downloads"></a>
