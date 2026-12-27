@@ -315,7 +315,7 @@ static void draw_header(const screen_lyrics_args *a, u32 background)
 	                    : a->track && a->track[0] ? a->track : "Lyrics";
 	const bool unsynced = a->doc && a->doc->count && !a->doc->synced;
 	const float follow_width = ui_text_width(a->buf, "FOLLOW", TY_MICRO);
-	const float follow_x = BOT_W - 10.0f - follow_width;
+	const float follow_x = BOT_W - 36.0f - follow_width;
 	const float follow_hit_x = follow_x - 8.0f;
 	float title_right = follow_x - 9.0f;
 
@@ -324,7 +324,7 @@ static void draw_header(const screen_lyrics_args *a, u32 background)
 		C2D_DrawRectSolid(0.0f, 0.0f, 0.0f, 40.0f, HEADER_H, CLR_PRESS);
 	if (a->pressed_id == LYRICS_BTN_FOLLOW)
 		C2D_DrawRectSolid(follow_hit_x, 0.0f, 0.0f,
-		                  BOT_W - follow_hit_x, HEADER_H, CLR_PRESS);
+		                  BOT_W - 28.0f - follow_hit_x, HEADER_H, CLR_PRESS);
 
 	draw_back_chevron(HEADER_H * 0.5f,
 	                  a->pressed_id == LYRICS_BTN_BACK ? CLR_GREEN : CLR_WHITE);
@@ -347,10 +347,29 @@ static void draw_header(const screen_lyrics_args *a, u32 background)
 	                a->follow && a->doc && a->doc->synced ? CLR_GREEN
 	                                                       : CLR_FOLLOW_OFF);
 
+	/* gear */
+	{
+		const float cx = BOT_W - 15.0f, cy = HEADER_H * 0.5f;
+		const u32 color = a->settings_open ||
+		                          a->pressed_id == LYRICS_BTN_GEAR
+		                      ? CLR_GREEN
+		                      : CLR_WHITE;
+		C2D_DrawLine(cx - 8.0f, cy, color, cx + 8.0f, cy, color, 3.0f, 0.0f);
+		C2D_DrawLine(cx, cy - 8.0f, color, cx, cy + 8.0f, color, 3.0f, 0.0f);
+		C2D_DrawLine(cx - 6.0f, cy - 6.0f, color, cx + 6.0f, cy + 6.0f, color,
+		             3.0f, 0.0f);
+		C2D_DrawLine(cx - 6.0f, cy + 6.0f, color, cx + 6.0f, cy - 6.0f, color,
+		             3.0f, 0.0f);
+		ui_disc(cx, cy, 6.0f, color);
+		ui_disc(cx, cy, 2.5f, background);
+	}
+
 	if (a->tb) {
 		tb_add(a->tb, 0.0f, 0.0f, 40.0f, HEADER_H, LYRICS_BTN_BACK);
-		tb_add(a->tb, follow_hit_x, 0.0f, BOT_W - follow_hit_x, HEADER_H,
-		       LYRICS_BTN_FOLLOW);
+		tb_add(a->tb, follow_hit_x, 0.0f, BOT_W - 28.0f - follow_hit_x,
+		       HEADER_H, LYRICS_BTN_FOLLOW);
+		tb_add(a->tb, BOT_W - 28.0f, 0.0f, 28.0f, HEADER_H,
+		       LYRICS_BTN_GEAR);
 	}
 }
 
@@ -596,6 +615,46 @@ static void draw_controls(const screen_lyrics_args *a, u32 background)
 	}
 }
 
+static void draw_sync_button(const screen_lyrics_args *a, float x, float y,
+	                         float width, const char *label, int id)
+{
+	C2D_DrawRectSolid(x, y, 0.0f, width, 30.0f,
+	                  a->pressed_id == id ? CLR_GREEN : CLR_BAR_BG);
+	const float w = ui_text_width(a->buf, label, TY_ROW_NAME);
+	ui_text(a->buf, label, x + (width - w) * 0.5f,
+	        ui_baseline(y + 7.0f, TY_ROW_NAME), TY_ROW_NAME, w + 1.0f,
+	        CLR_WHITE);
+	if (a->tb)
+		tb_add(a->tb, x, y, width, 30.0f, id);
+}
+
+/* Sits low so the current line stays visible while adjusting. */
+static void draw_settings(const screen_lyrics_args *a, u32 background)
+{
+	const float top = 132.0f;
+	C2D_DrawRectSolid(8.0f, top, 0.0f, BOT_W - 16.0f, 60.0f, background);
+	ui_text(a->buf, "LYRICS SYNC  (+ = earlier)", 20.0f,
+	        ui_baseline(top + 5.0f, TY_MICRO), TY_MICRO, BOT_W - 40.0f,
+	        CLR_STATUS);
+
+	const int tenths = abs(a->sync_ms) / 100;
+	char value[16];
+	snprintf(value, sizeof value, "%s%d.%d s",
+	         a->sync_ms > 0 ? "+" : a->sync_ms < 0 ? "-" : "",
+	         tenths / 10, tenths % 10);
+
+	draw_sync_button(a, 20.0f, top + 23.0f, 48.0f, "-",
+	                 LYRICS_BTN_SYNC_MINUS);
+	const float w = ui_text_width(a->buf, value, TY_ROW_NAME);
+	ui_text(a->buf, value, 115.0f - w * 0.5f,
+	        ui_baseline(top + 30.0f, TY_ROW_NAME), TY_ROW_NAME, w + 1.0f,
+	        CLR_WHITE);
+	draw_sync_button(a, 162.0f, top + 23.0f, 48.0f, "+",
+	                 LYRICS_BTN_SYNC_PLUS);
+	draw_sync_button(a, 228.0f, top + 23.0f, 72.0f, "RESET",
+	                 LYRICS_BTN_SYNC_RESET);
+}
+
 void screen_lyrics_bottom_draw(const screen_lyrics_args *a)
 {
 	if (!a)
@@ -612,16 +671,21 @@ void screen_lyrics_bottom_draw(const screen_lyrics_args *a)
 	                               scaled_component(ab, 0.42f, 3), 0xFF);
 
 	C2D_DrawRectSolid(0.0f, 0.0f, 0.0f, BOT_W, BOT_H, background);
+	screen_lyrics_args body = *a;
+	if (a->settings_open)
+		body.tb = NULL;
 	if (!a->loading && !a->error && prepared_document(a) && a->doc->count)
-		draw_document(a, ar, ag, ab);
+		draw_document(&body, ar, ag, ab);
 	else
-		draw_shell(a);
+		draw_shell(&body);
 
 	if (a->controls)
-		draw_controls(a, header);
+		draw_controls(&body, header);
 	else
 		ui_progress_bar(a->elapsed_ms, a->duration_ms);
 	/* Content is deliberately drawn first; this opaque fixed header is its clip
 	 * mask on Citro2D, which has no scissor API. */
+	if (a->settings_open)
+		draw_settings(a, header);
 	draw_header(a, header);
 }

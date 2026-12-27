@@ -15,6 +15,10 @@ enum {
 	LYRICS_BTN_PREV,
 	LYRICS_BTN_PLAY,
 	LYRICS_BTN_NEXT,
+	LYRICS_BTN_GEAR,
+	LYRICS_BTN_SYNC_MINUS,
+	LYRICS_BTN_SYNC_PLUS,
+	LYRICS_BTN_SYNC_RESET,
 	LYRICS_LINE0
 };
 
@@ -46,6 +50,8 @@ typedef struct {
 	bool                follow;
 	bool                controls; /* lyrics + transport screen */
 	bool                playing;
+	bool                settings_open;
+	int                 sync_ms; /* positive: lyrics shown earlier */
 	int                 pressed_id;
 	touch_builder      *tb;
 } screen_lyrics_args;

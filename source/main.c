@@ -118,13 +118,44 @@ static bottom_view g_view;
 static char        g_setup_message[192];
 static bottom_view          g_lyrics_return_view = VIEW_PLAYER;
 static bool                 g_lyrics_controls; /* third screen */
+static bool                 g_lyrics_follow;
+static bool                 g_lyrics_settings;
+static int                  g_lyrics_sync_ms; /* shared by both screens */
+
+#define LYRICS_SYNC_PATH "sdmc:/spotify/lyrics_sync.cfg"
+#define LYRICS_SYNC_STEP 100
+#define LYRICS_SYNC_MAX  10000
+
+static void lyrics_sync_load(void)
+{
+	FILE *f = fopen(LYRICS_SYNC_PATH, "r");
+	int v = 0;
+	if (!f)
+		return;
+	if (fscanf(f, "%d", &v) == 1 && v >= -LYRICS_SYNC_MAX &&
+	    v <= LYRICS_SYNC_MAX)
+		g_lyrics_sync_ms = v;
+	fclose(f);
+}
+
+static void lyrics_sync_set(int v)
+{
+	if (v < -LYRICS_SYNC_MAX || v > LYRICS_SYNC_MAX)
+		return;
+	g_lyrics_sync_ms = v;
+	g_lyrics_follow = true;
+	FILE *f = fopen(LYRICS_SYNC_PATH, "w");
+	if (f) {
+		fprintf(f, "%d\n", v);
+		fclose(f);
+	}
+}
 static worker_lyrics_status g_lyrics_status;
 static worker_lyrics_payload g_lyrics_payload;
 static lyrics_layout        g_lyrics_layout;
 static char                 g_lyrics_requested_uri[128];
 static float                g_lyrics_scroll;
 static float                g_lyrics_velocity;
-static bool                 g_lyrics_follow;
 static bool                 g_lyrics_layout_error;
 static bottom_view g_tracks_return_view = VIEW_LIST;
 static float       g_list_scroll;
@@ -246,6 +277,7 @@ static void lyrics_open_current(const worker_snapshot *snap)
 	g_lyrics_return_view = g_view;
 	g_view = VIEW_LYRICS;
 	g_lyrics_controls = false;
+	g_lyrics_settings = false;
 	g_scrub = SCRUB_IDLE;
 	lyrics_request_current(snap);
 }
@@ -1031,6 +1063,7 @@ int main(int argc, char **argv)
 	hidSetRepeatParameters(18, 5); /* 300ms delay, then about 12 rows/second */
 
 	tl_init(PHASE);
+	lyrics_sync_load();
 	artcache_init();
 
 	/* Auto-exit is opt-in, so a real console runs until the user quits.
@@ -1406,7 +1439,9 @@ int main(int argc, char **argv)
 		const int lyrics_highlight =
 		    lyrics_document_ready && g_lyrics_payload.doc.synced
 		        ? lyrics_index_at(&g_lyrics_payload.doc,
-		                          progress > 0 ? (uint32_t)progress : 0)
+		                          progress + g_lyrics_sync_ms > 0
+		                              ? (uint32_t)(progress + g_lyrics_sync_ms)
+		                              : 0)
 		        : -1;
 
 		const u32 volume_keys = keys_repeat & (KEY_L | KEY_R);
@@ -1522,7 +1557,18 @@ int main(int argc, char **argv)
 			}
 			const bool back =
 			    (keys_down & KEY_B) || touch.clicked == LYRICS_BTN_BACK;
-			if (back && g_lyrics_controls) {
+			if (touch.clicked == LYRICS_BTN_GEAR)
+				g_lyrics_settings = !g_lyrics_settings;
+			else if (touch.clicked == LYRICS_BTN_SYNC_MINUS)
+				lyrics_sync_set(g_lyrics_sync_ms - LYRICS_SYNC_STEP);
+			else if (touch.clicked == LYRICS_BTN_SYNC_PLUS)
+				lyrics_sync_set(g_lyrics_sync_ms + LYRICS_SYNC_STEP);
+			else if (touch.clicked == LYRICS_BTN_SYNC_RESET)
+				lyrics_sync_set(0);
+
+			if (back && g_lyrics_settings) {
+				g_lyrics_settings = false;
+			} else if (back && g_lyrics_controls) {
 				g_lyrics_controls = false; /* back to plain lyrics */
 			} else if (back) {
 				worker_cancel_lyrics();
@@ -1545,7 +1591,10 @@ int main(int argc, char **argv)
 					if (line >= 0 &&
 					    (size_t)line < g_lyrics_payload.doc.count) {
 						long target =
-						    (long)g_lyrics_payload.doc.lines[line].time_ms;
+						    (long)g_lyrics_payload.doc.lines[line].time_ms -
+						    g_lyrics_sync_ms;
+						if (target < 0)
+							target = 0;
 						if (duration > 0 && target > duration)
 							target = duration;
 						if (worker_seek_track(target, snap.state.track_uri)) {
@@ -3036,6 +3085,8 @@ int main(int argc, char **argv)
 			.follow = g_lyrics_follow,
 			.controls = g_lyrics_controls,
 			.playing = playing,
+			.settings_open = g_lyrics_settings,
+			.sync_ms = g_lyrics_sync_ms,
 			.pressed_id = touch.down ? touch.press_id : -1,
 		};
 
