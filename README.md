@@ -108,6 +108,13 @@ under **Apps**.
   - D-pad/Circle Pad up/down to scroll
   - Drag to scroll; tap `FOLLOW` for synchronised lyrics scrolling.
   - Tap a timestamped line to seek Spotify to it.
+- Lyrics + controls:
+  - Press `START` on the Lyrics screen to open it
+  - Synchronised lyrics with touch buttons for previous, play/pause and next
+  - The track title, progress bar and playback times are hidden to leave more room for the lyrics
+  - Tap a timestamped line to seek Spotify to it
+  - `SELECT` play/pause
+  - `B` or the back arrow returns to the Lyrics screen
 
 Upon searching a track within a playlist, the playlist's tracks are cached so that subsequent searches on that playlist are snappy.
 A playlist's track cache is invalidated when the playlist is updated in any way.
