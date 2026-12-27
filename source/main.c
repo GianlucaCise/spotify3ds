@@ -8,6 +8,7 @@
 #include <strings.h>
 
 #include "net/net.h"
+#include "lyrics_sync.h"
 #include "spotify/art.h"
 #include "spotify/artcache.h"
 #include "spotify/auth.h"
@@ -120,36 +121,7 @@ static bottom_view          g_lyrics_return_view = VIEW_PLAYER;
 static bool                 g_lyrics_controls; /* third screen */
 static bool                 g_lyrics_follow;
 static bool                 g_lyrics_settings;
-static int                  g_lyrics_sync_ms; /* shared by both screens */
 
-#define LYRICS_SYNC_PATH "sdmc:/spotify/lyrics_sync.cfg"
-#define LYRICS_SYNC_STEP 100
-#define LYRICS_SYNC_MAX  10000
-
-static void lyrics_sync_load(void)
-{
-	FILE *f = fopen(LYRICS_SYNC_PATH, "r");
-	int v = 0;
-	if (!f)
-		return;
-	if (fscanf(f, "%d", &v) == 1 && v >= -LYRICS_SYNC_MAX &&
-	    v <= LYRICS_SYNC_MAX)
-		g_lyrics_sync_ms = v;
-	fclose(f);
-}
-
-static void lyrics_sync_set(int v)
-{
-	if (v < -LYRICS_SYNC_MAX || v > LYRICS_SYNC_MAX)
-		return;
-	g_lyrics_sync_ms = v;
-	g_lyrics_follow = true;
-	FILE *f = fopen(LYRICS_SYNC_PATH, "w");
-	if (f) {
-		fprintf(f, "%d\n", v);
-		fclose(f);
-	}
-}
 static worker_lyrics_status g_lyrics_status;
 static worker_lyrics_payload g_lyrics_payload;
 static lyrics_layout        g_lyrics_layout;
@@ -1439,9 +1411,7 @@ int main(int argc, char **argv)
 		const int lyrics_highlight =
 		    lyrics_document_ready && g_lyrics_payload.doc.synced
 		        ? lyrics_index_at(&g_lyrics_payload.doc,
-		                          progress + g_lyrics_sync_ms > 0
-		                              ? (uint32_t)(progress + g_lyrics_sync_ms)
-		                              : 0)
+		                          lyrics_sync_position(progress))
 		        : -1;
 
 		const u32 volume_keys = keys_repeat & (KEY_L | KEY_R);
@@ -1559,12 +1529,16 @@ int main(int argc, char **argv)
 			    (keys_down & KEY_B) || touch.clicked == LYRICS_BTN_BACK;
 			if (touch.clicked == LYRICS_BTN_GEAR)
 				g_lyrics_settings = !g_lyrics_settings;
-			else if (touch.clicked == LYRICS_BTN_SYNC_MINUS)
-				lyrics_sync_set(g_lyrics_sync_ms - LYRICS_SYNC_STEP);
-			else if (touch.clicked == LYRICS_BTN_SYNC_PLUS)
-				lyrics_sync_set(g_lyrics_sync_ms + LYRICS_SYNC_STEP);
-			else if (touch.clicked == LYRICS_BTN_SYNC_RESET)
-				lyrics_sync_set(0);
+			else if (touch.clicked == LYRICS_BTN_SYNC_MINUS) {
+				lyrics_sync_adjust(-1);
+				g_lyrics_follow = true;
+			} else if (touch.clicked == LYRICS_BTN_SYNC_PLUS) {
+				lyrics_sync_adjust(1);
+				g_lyrics_follow = true;
+			} else if (touch.clicked == LYRICS_BTN_SYNC_RESET) {
+				lyrics_sync_reset();
+				g_lyrics_follow = true;
+			}
 
 			if (back && g_lyrics_settings) {
 				g_lyrics_settings = false;
@@ -1591,10 +1565,8 @@ int main(int argc, char **argv)
 					if (line >= 0 &&
 					    (size_t)line < g_lyrics_payload.doc.count) {
 						long target =
-						    (long)g_lyrics_payload.doc.lines[line].time_ms -
-						    g_lyrics_sync_ms;
-						if (target < 0)
-							target = 0;
+						    lyrics_sync_seek_target(
+						    g_lyrics_payload.doc.lines[line].time_ms);
 						if (duration > 0 && target > duration)
 							target = duration;
 						if (worker_seek_track(target, snap.state.track_uri)) {
@@ -3086,7 +3058,7 @@ int main(int argc, char **argv)
 			.controls = g_lyrics_controls,
 			.playing = playing,
 			.settings_open = g_lyrics_settings,
-			.sync_ms = g_lyrics_sync_ms,
+			.sync_ms = lyrics_sync_offset(),
 			.pressed_id = touch.down ? touch.press_id : -1,
 		};
 
