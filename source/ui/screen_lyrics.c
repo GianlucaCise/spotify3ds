@@ -11,7 +11,15 @@
 #define BOT_H 240.0f
 
 #define HEADER_H 30.0f
-#define CONTENT_BOTTOM (BOT_H - UI_PROGRESS_BAR_H)
+#define CONTROLS_H 46.0f
+/* Depends on which of the two lyrics screens is being measured or drawn. */
+static float g_content_bottom = BOT_H - UI_PROGRESS_BAR_H;
+#define CONTENT_BOTTOM g_content_bottom
+
+static void set_content_bottom(bool controls)
+{
+	g_content_bottom = BOT_H - (controls ? CONTROLS_H : UI_PROGRESS_BAR_H);
+}
 
 /* These values are deliberately kept together: they are adjusted against a
  * real bottom screen rather than derived from the rest of the application. */
@@ -269,6 +277,8 @@ static bool prepared_document(const screen_lyrics_args *a)
 
 float screen_lyrics_max_scroll(const screen_lyrics_args *a)
 {
+	if (a)
+		set_content_bottom(a->controls);
 	if (!prepared_document(a))
 		return 0.0f;
 	const float maximum = a->layout->document_height - FULL_VIEW_H;
@@ -301,7 +311,8 @@ static void draw_back_chevron(float cy, u32 color)
 
 static void draw_header(const screen_lyrics_args *a, u32 background)
 {
-	const char *title = a->track && a->track[0] ? a->track : "Lyrics";
+	const char *title = a->controls ? "" /* already on the top screen */
+	                    : a->track && a->track[0] ? a->track : "Lyrics";
 	const bool unsynced = a->doc && a->doc->count && !a->doc->synced;
 	const float follow_width = ui_text_width(a->buf, "FOLLOW", TY_MICRO);
 	const float follow_x = BOT_W - 10.0f - follow_width;
@@ -549,10 +560,47 @@ static void draw_shell(const screen_lyrics_args *a)
 	}
 }
 
+static void draw_controls(const screen_lyrics_args *a, u32 background)
+{
+	const float top = BOT_H - CONTROLS_H;
+	const float cy = top + CONTROLS_H * 0.5f;
+	const u32 prev = a->pressed_id == LYRICS_BTN_PREV ? CLR_GREEN : CLR_WHITE;
+	const u32 next = a->pressed_id == LYRICS_BTN_NEXT ? CLR_GREEN : CLR_WHITE;
+	const u32 disc = a->pressed_id == LYRICS_BTN_PLAY ? CLR_GREEN : CLR_WHITE;
+	const u32 dark = C2D_Color32(0x0B, 0x0B, 0x0B, 0xFF);
+
+	C2D_DrawRectSolid(0.0f, top, 0.0f, BOT_W, CONTROLS_H, background);
+
+	/* previous */
+	C2D_DrawRectSolid(91.0f, cy - 8.0f, 0.0f, 3.0f, 16.0f, prev);
+	C2D_DrawTriangle(106.0f, cy - 8.0f, prev, 106.0f, cy + 8.0f, prev,
+	                 94.0f, cy, prev, 0.0f);
+	/* play / pause */
+	ui_disc(160.0f, cy, 18.0f, disc);
+	if (a->playing) {
+		C2D_DrawRectSolid(154.0f, cy - 7.0f, 0.0f, 4.0f, 14.0f, dark);
+		C2D_DrawRectSolid(162.0f, cy - 7.0f, 0.0f, 4.0f, 14.0f, dark);
+	} else {
+		C2D_DrawTriangle(156.0f, cy - 8.0f, dark, 156.0f, cy + 8.0f, dark,
+		                 169.0f, cy, dark, 0.0f);
+	}
+	/* next */
+	C2D_DrawTriangle(214.0f, cy - 8.0f, next, 214.0f, cy + 8.0f, next,
+	                 226.0f, cy, next, 0.0f);
+	C2D_DrawRectSolid(226.0f, cy - 8.0f, 0.0f, 3.0f, 16.0f, next);
+
+	if (a->tb) {
+		tb_add(a->tb, 70.0f, top, 60.0f, CONTROLS_H, LYRICS_BTN_PREV);
+		tb_add(a->tb, 130.0f, top, 60.0f, CONTROLS_H, LYRICS_BTN_PLAY);
+		tb_add(a->tb, 190.0f, top, 60.0f, CONTROLS_H, LYRICS_BTN_NEXT);
+	}
+}
+
 void screen_lyrics_bottom_draw(const screen_lyrics_args *a)
 {
 	if (!a)
 		return;
+	set_content_bottom(a->controls);
 
 	u8 ar, ag, ab;
 	accent_of(a, &ar, &ag, &ab);
@@ -569,7 +617,10 @@ void screen_lyrics_bottom_draw(const screen_lyrics_args *a)
 	else
 		draw_shell(a);
 
-	ui_progress_bar(a->elapsed_ms, a->duration_ms);
+	if (a->controls)
+		draw_controls(a, header);
+	else
+		ui_progress_bar(a->elapsed_ms, a->duration_ms);
 	/* Content is deliberately drawn first; this opaque fixed header is its clip
 	 * mask on Citro2D, which has no scissor API. */
 	draw_header(a, header);

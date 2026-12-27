@@ -12,6 +12,9 @@ enum {
 	LYRICS_BTN_BACK = 1700,
 	LYRICS_BTN_FOLLOW,
 	LYRICS_BTN_RETRY,
+	LYRICS_BTN_PREV,
+	LYRICS_BTN_PLAY,
+	LYRICS_BTN_NEXT,
 	LYRICS_LINE0
 };
 
@@ -41,6 +44,8 @@ typedef struct {
 	unsigned            loading_animation_ms;
 	float               scroll;
 	bool                follow;
+	bool                controls; /* lyrics + transport screen */
+	bool                playing;
 	int                 pressed_id;
 	touch_builder      *tb;
 } screen_lyrics_args;

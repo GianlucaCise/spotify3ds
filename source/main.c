@@ -117,6 +117,7 @@ typedef enum {
 static bottom_view g_view;
 static char        g_setup_message[192];
 static bottom_view          g_lyrics_return_view = VIEW_PLAYER;
+static bool                 g_lyrics_controls; /* third screen */
 static worker_lyrics_status g_lyrics_status;
 static worker_lyrics_payload g_lyrics_payload;
 static lyrics_layout        g_lyrics_layout;
@@ -244,6 +245,7 @@ static void lyrics_open_current(const worker_snapshot *snap)
 		return;
 	g_lyrics_return_view = g_view;
 	g_view = VIEW_LYRICS;
+	g_lyrics_controls = false;
 	g_scrub = SCRUB_IDLE;
 	lyrics_request_current(snap);
 }
@@ -1271,6 +1273,10 @@ int main(int argc, char **argv)
 		const bool shuffled = effective_shuffle(&snap);
 		long progress = effective_progress(&snap);
 		const long duration = snap.have_state ? snap.state.duration_ms : 0;
+		/* START on the lyrics screen opens the lyrics + controls screen. */
+		if (g_view == VIEW_LYRICS && (keys_down & KEY_START) &&
+		    !(keys_held & KEY_L))
+			g_lyrics_controls = true;
 		/* START replaces the old app-exit shortcut and opens lyrics from any
 		 * ordinary view. Capture the return view before changing input dispatch. */
 		if (g_view != VIEW_LYRICS && g_view != VIEW_SETUP &&
@@ -1504,7 +1510,21 @@ int main(int argc, char **argv)
 				opt_set(&g_opt_play, !playing);
 				worker_post(playing ? CMD_PAUSE : CMD_PLAY, 0);
 			}
-			if ((keys_down & KEY_B) || touch.clicked == LYRICS_BTN_BACK) {
+			if (g_lyrics_controls) {
+				if (touch.clicked == LYRICS_BTN_PLAY) {
+					opt_set(&g_opt_play, !playing);
+					worker_post(playing ? CMD_PAUSE : CMD_PLAY, 0);
+				} else if (touch.clicked == LYRICS_BTN_NEXT) {
+					post_skip(1, &snap);
+				} else if (touch.clicked == LYRICS_BTN_PREV) {
+					post_skip(-1, &snap);
+				}
+			}
+			const bool back =
+			    (keys_down & KEY_B) || touch.clicked == LYRICS_BTN_BACK;
+			if (back && g_lyrics_controls) {
+				g_lyrics_controls = false; /* back to plain lyrics */
+			} else if (back) {
 				worker_cancel_lyrics();
 				lyrics_drop_local();
 				g_lyrics_requested_uri[0] = '\0';
@@ -1597,6 +1617,7 @@ int main(int argc, char **argv)
 					.layout = lyrics_document_ready ? &g_lyrics_layout : NULL,
 					.highlight = lyrics_highlight,
 					.scroll = g_lyrics_scroll,
+					.controls = g_lyrics_controls,
 				};
 				const float max_scroll = screen_lyrics_max_scroll(&metrics);
 				if (g_lyrics_follow && lyrics_document_ready &&
@@ -3013,6 +3034,8 @@ int main(int argc, char **argv)
 			.loading_animation_ms = (unsigned)osGetTime(),
 			.scroll = g_lyrics_scroll,
 			.follow = g_lyrics_follow,
+			.controls = g_lyrics_controls,
+			.playing = playing,
 			.pressed_id = touch.down ? touch.press_id : -1,
 		};
 
