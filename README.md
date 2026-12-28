@@ -33,7 +33,7 @@ You can use the L/R shoulder buttons from any screen to decrease or increase dev
 
 Scan the QR code below in FBI under **Remote Install → Scan QR Code** to install the latest CIA directly.
 
-<a href="https://github.com/GianlucaCise/spotify3ds/releases/latest/download/Spotify3DS.cia"><img src="assets/latest-release-qr.png" alt="QR code for the latest Spotify3DS CIA" width="240"></a>
+<a href="https://github.com/GianlucaCise/spotify3ds/releases/latest/download/Spotify3DS.cia"><img src="assets/qrcode.png" alt="QR code for the latest Spotify3DS CIA" width="240"></a>
 
 Alternatively, you can manually install `Spotify3DS.cia` or `Spotify3DS.3dsx` from the project's [latest release](https://github.com/GianlucaCise/spotify3ds/releases/latest).
 
