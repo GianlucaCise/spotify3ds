@@ -2,7 +2,7 @@
 > Fork of [avncharlie/spotify3ds](https://github.com/avncharlie/spotify3ds) that adds a lyrics screen with playback controls and an adjustable lyrics sync offset.
 Spotify3DS lets you use your 3DS as a Spotify remote, with playback controls, library browsing, and synchronised lyrics.
 
-<a href="https://github.com/avncharlie/spotify3ds/releases/"><img src="https://img.shields.io/github/downloads/avncharlie/Spotify3DS/total?label=Downloads&color=007EC6" alt="Downloads"></a>
+<a href="https://github.com/GianlucaCise/spotify3ds/releases/"><img src="https://img.shields.io/github/downloads/GianlucaCise/Spotify3DS/total?label=Downloads&color=007EC6" alt="Downloads"></a>
 
 https://github.com/user-attachments/assets/caf41073-3456-4d9f-a95f-36ef5e7e0b57
 <!--https://github.com/user-attachments/assets/de96f312-1107-42eb-a012-5f5bdfdea7f2-->
@@ -33,15 +33,15 @@ You can use the L/R shoulder buttons from any screen to decrease or increase dev
 
 Scan the QR code below in FBI under **Remote Install → Scan QR Code** to install the latest CIA directly.
 
-<a href="https://github.com/avncharlie/spotify3ds/releases/latest/download/Spotify3DS.cia"><img src="assets/latest-release-qr.png" alt="QR code for the latest Spotify3DS CIA" width="240"></a>
+<a href="https://github.com/GianlucaCise/spotify3ds/releases/latest/download/Spotify3DS.cia"><img src="assets/latest-release-qr.png" alt="QR code for the latest Spotify3DS CIA" width="240"></a>
 
-Alternatively, you can manually install `Spotify3DS.cia` or `Spotify3DS.3dsx` from the project's [latest release](https://github.com/avncharlie/spotify3ds/releases/latest).
+Alternatively, you can manually install `Spotify3DS.cia` or `Spotify3DS.3dsx` from the project's [latest release](https://github.com/GianlucaCise/spotify3ds/releases/latest).
 
 Now, you'll have to do a one-time setup to link Spotify3DS with your Spotify account. You can do this automatically using the setup app or manually with a Python script that generates a credentials file you copy over to 3DS's SD card. Note that you need a Spotify Premium account to set up Spotify3DS.
 
 ### Automatic setup (recommended) - use the setup app
 
-1. Download the `Spotify3DS-Setup` app for your computer from the [latest release](https://github.com/avncharlie/spotify3ds/releases/latest).
+1. Download the `Spotify3DS-Setup` app for your computer from the [latest release](https://github.com/GianlucaCise/spotify3ds/releases/latest).
 2. Follow the app's instructions to create a Spotify app and get your client ID. It will then show you a setup QR code.
 3. Now open Spotify3DS and choose **Scan Setup QR** and scan this code.
    Spotify3DS will then log you in and you can start using the app.
