@@ -7,6 +7,10 @@ on:
         description: Release tag (e.g. v1.0.0)
         required: true
         type: string
+      app_version:
+        description: App version for CIA and 3DSX (e.g. 1.2.0, max 63.63.15)
+        required: true
+        type: string
       release_type:
         description: Release type
         required: true
@@ -71,18 +75,42 @@ jobs:
           printf '%s\n' "$tools_dir" >> "$GITHUB_PATH"
       - name: Run host tests
         run: ./tests/run_host_tests.sh
+      - name: Set app version
+        shell: bash
+        env:
+          VERSION: ${{ inputs.app_version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
+            echo "app_version must look like 1.2.0" >&2
+            exit 1
+          fi
+          major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} micro=${BASH_REMATCH[3]}
+          if (( major > 63 || minor > 63 || micro > 15 )); then
+            echo "app_version is limited to 63.63.15" >&2
+            exit 1
+          fi
+          sed -i "s/-exefslogo$/-exefslogo -major $major -minor $minor -micro $micro/" Makefile
+          grep -q -- "-micro $micro$" Makefile
       - name: Build console packages
         run: make -j"$(nproc)"
       - name: Verify console packages
         run: |
           test -s Spotify3DS.cia
           test -s Spotify3DS.3dsx
+      - name: Add version to file names
+        shell: bash
+        env:
+          VERSION: ${{ inputs.app_version }}
+        run: |
+          mv Spotify3DS.cia "Spotify3DS-$VERSION.cia"
+          mv Spotify3DS.3dsx "Spotify3DS-$VERSION.3dsx"
       - uses: actions/upload-artifact@v4
         with:
           name: Spotify3DS
           path: |
-            Spotify3DS.cia
-            Spotify3DS.3dsx
+            Spotify3DS-${{ inputs.app_version }}.cia
+            Spotify3DS-${{ inputs.app_version }}.3dsx
           if-no-files-found: error
           retention-days: 7
       - name: Create draft release
@@ -96,5 +124,5 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            Spotify3DS.cia
-            Spotify3DS.3dsx
+            Spotify3DS-${{ inputs.app_version }}.cia
+            Spotify3DS-${{ inputs.app_version }}.3dsx
