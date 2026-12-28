@@ -399,11 +399,11 @@ static void draw_header(const screen_player_args *a)
 	    scaled_component(ag, gutter_scale, gutter_floor),
 	    scaled_component(ab, gutter_scale, gutter_floor), 0xFF);
 	C2D_DrawRectSolid(0.0f, 0.0f, 0.0f, BOT_W, HEADER_H, header);
-	C2D_DrawRectSolid(HEADER_GUTTER_X, 0.0f, 0.0f, HEADER_GUTTER_W, HEADER_H,
-	                  gutter);
+	const float gx = HEADER_GUTTER_X - 34.0f; /* room for accounts */
+	C2D_DrawRectSolid(gx, 0.0f, 0.0f, HEADER_GUTTER_W, HEADER_H, gutter);
 
 	const float lyrics_w = ui_text_width(a->buf, "LYRICS", TY_MICRO);
-	const float lyrics_x = HEADER_GUTTER_X - 8.0f - lyrics_w;
+	const float lyrics_x = gx - 8.0f - lyrics_w;
 	const char *title = a->track && a->track[0] ? a->track : "Nothing playing";
 	ui_text(a->buf, title, 16.0f,
 	        ui_baseline((HEADER_H - ui_px(TY_ROW_NAME)) / 2.0f, TY_ROW_NAME),
@@ -412,14 +412,20 @@ static void draw_header(const screen_player_args *a)
 	                ui_baseline((HEADER_H - ui_px(TY_MICRO)) / 2.0f, TY_MICRO),
 	                TY_MICRO, 0.45f, action_clr);
 
-	const float cx = HEADER_GUTTER_X + 18.0f;
+	const float cx = gx + 18.0f;
 	const float cy = HEADER_H / 2.0f;
 	C2D_DrawLine(cx - 5.0f, cy - 7.0f, action_clr, cx + 2.0f, cy,
 	             action_clr, 3.0f, 0.0f);
 	C2D_DrawLine(cx + 2.0f, cy, action_clr, cx - 5.0f, cy + 7.0f,
 	             action_clr, 3.0f, 0.0f);
-	tb_add(a->tb, HEADER_ACTION_X, 0.0f, BOT_W - HEADER_ACTION_X, HEADER_H,
-	       BTN_LYRICS);
+	tb_add(a->tb, HEADER_ACTION_X - 34.0f, 0.0f,
+	       BOT_W - HEADER_ACTION_X, HEADER_H, BTN_LYRICS);
+
+	/* account icon: head and shoulders */
+	const u32 who = a->pressed_id == BTN_ACCOUNTS ? CLR_GREEN : CLR_WHITE;
+	ui_disc(BOT_W - 16.0f, cy - 4.0f, 4.5f, who);
+	C2D_DrawRectSolid(BOT_W - 23.0f, cy + 3.0f, 0.0f, 14.0f, 6.0f, who);
+	tb_add(a->tb, BOT_W - 32.0f, 0.0f, 32.0f, HEADER_H, BTN_ACCOUNTS);
 }
 
 void screen_player_draw(const screen_player_args *a)

@@ -25,6 +25,7 @@ enum {
 	BTN_SHELF_ALL,
 	BTN_SHELF0, /* .. BTN_SHELF0 + SHELF_TILES - 1 */
 	BTN_LYRICS = 20,
+	BTN_ACCOUNTS,
 };
 
 #define SHELF_TILES 4

@@ -8,7 +8,9 @@
 #include <strings.h>
 
 #include "net/net.h"
+#include "accounts.h"
 #include "lyrics_sync.h"
+#include "ui/screen_accounts.h"
 #include "spotify/art.h"
 #include "spotify/artcache.h"
 #include "spotify/auth.h"
@@ -1084,6 +1086,11 @@ int main(int argc, char **argv)
 	}
 
 	bool worker_started = false;
+	int  switch_to = ACCOUNTS_CANCEL; /* applied once the worker stops */
+	setup_credentials new_account;
+	accounts_init();
+	if (net_up)
+		accounts_fetch_name();
 	FILE *credential_file = fopen("sdmc:/spotify/creds.cfg", "r");
 	const bool credentials_present = credential_file != NULL;
 	if (credential_file)
@@ -1324,6 +1331,17 @@ int main(int argc, char **argv)
 			} else if (setup_error[0] &&
 			           strcmp(setup_error, "Setup scan cancelled") != 0) {
 				snprintf(g_setup_message, sizeof g_setup_message, "%s", setup_error);
+			}
+		}
+		if (input_view == VIEW_PLAYER && touch.clicked == BTN_ACCOUNTS) {
+			const int picked = screen_accounts_run(bottom, textbuf);
+			char scan_error[192] = "";
+			if (picked >= 0 ||
+			    (picked == ACCOUNTS_ADD &&
+			     setup_scanner_run(&new_account, scan_error,
+			                       sizeof scan_error))) {
+				switch_to = picked;
+				break;
 			}
 		}
 		if (input_view == VIEW_SETUP_COMPLETE &&
@@ -3409,6 +3427,26 @@ int main(int argc, char **argv)
 	}
 
 	worker_stop();
+	if (switch_to >= 0) {
+		accounts_switch(switch_to);
+	} else if (switch_to == ACCOUNTS_ADD) {
+		char add_error[192] = "";
+		accounts_save_active();
+		auth_reset();
+		if (auth_install_credentials(new_account.client_id,
+		                             new_account.refresh_token, add_error,
+		                             sizeof add_error)) {
+			accounts_adopt_new();
+			accounts_switch(accounts_active()); /* clears private cache */
+		} else {
+			tl_log("add account failed: %s", add_error);
+		}
+		memset(&new_account, 0, sizeof new_account);
+	}
+	if (switch_to != ACCOUNTS_CANCEL) { /* restart with a clean state */
+		if (!envIsHomebrew())
+			aptSetChainloaderToSelf();
+	}
 	lyrics_drop_local();
 	worker_track_search_payload_free(&g_track_search_payload);
 	art_free(&g_art);
